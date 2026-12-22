@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file. This projec
 
 ### Fixed
 
+- Reject control characters in link headers ([PR #48](https://github.com/ponylang/web_link/pull/48))
 
 ### Added
 
