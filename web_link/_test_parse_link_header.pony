@@ -680,6 +680,145 @@ class iso _TestInvalidUnterminatedQuote is UnitTest
     | let err: InvalidLinkHeader val => None
     end
 
+class \nodoc\ iso _TestBytesInURI is UnitTest
+  """
+  A URI can't contain a control character, including a tab.
+  """
+  fun name(): String => "parse: every byte in a URI"
+
+  fun apply(h: TestHelper) =>
+    for byte in Range[U8].through(0, 255) do
+      if byte == '>' then continue end
+
+      let target: String val =
+        recover val
+          String .> append("https://example.com/a") .> push(byte) .> push('b')
+        end
+      let is_control = (byte <= 0x1F) or (byte == 0x7F)
+      _AssertByteParses(h, byte, not is_control, target, "title", "title")
+    end
+
+class \nodoc\ iso _TestBytesInQuotedString is UnitTest
+  """
+  A tab is the only control character a quoted string can contain.
+  """
+  fun name(): String => "parse: every byte in a quoted string"
+
+  fun apply(h: TestHelper) =>
+    for byte in Range[U8].through(0, 255) do
+      if (byte == '"') or (byte == '\\') then continue end
+
+      let title: String val =
+        recover val String .> push('a') .> push(byte) .> push('b') end
+      let is_control = (byte <= 0x1F) or (byte == 0x7F)
+      _AssertByteParses(
+        h,
+        byte,
+        (byte == 0x09) or (not is_control),
+        "https://example.com",
+        title,
+        title)
+    end
+
+class \nodoc\ iso _TestBytesAfterBackslash is UnitTest
+  """
+  A tab is the only control character a backslash can escape.
+  """
+  fun name(): String => "parse: every byte after a backslash"
+
+  fun apply(h: TestHelper) =>
+    for byte in Range[U8].through(0, 255) do
+      let quoted: String val =
+        recover val String .> append("a\\") .> push(byte) .> push('b') end
+      let title: String val =
+        recover val String .> push('a') .> push(byte) .> push('b') end
+      let is_control = (byte <= 0x1F) or (byte == 0x7F)
+      _AssertByteParses(
+        h,
+        byte,
+        (byte == 0x09) or (not is_control),
+        "https://example.com",
+        quoted,
+        title)
+    end
+
+primitive \nodoc\ _AssertByteParses
+  """
+  Parses a link with the given target and quoted title. When `allowed` is true,
+  asserts that the result is one link with that target and `title`. When
+  `allowed` is false, asserts that the header is rejected.
+  """
+  fun apply(
+    h: TestHelper,
+    byte: U8,
+    allowed: Bool,
+    target: String val,
+    quoted_title: String val,
+    title: String val)
+  =>
+    let label: String val = "byte " + byte.string()
+    let header: String val =
+      "<" + target + ">; rel=\"next\"; title=\"" + quoted_title + "\""
+    match \exhaustive\ ParseLinkHeader(header)
+    | let links: Array[WebLink val] val =>
+      if not allowed then
+        h.fail(label + " should be rejected")
+        return
+      end
+      let params: Map[String val, String val] val =
+        recover val
+          Map[String val, String val]
+            .> update("rel", "next")
+            .> update("title", title)
+        end
+      h.assert_eq[USize](1, links.size(), label)
+      try
+        h.assert_eq[WebLink val](WebLink(target, params), links(0)?, label)
+      else
+        h.fail(label + ": could not access first link")
+      end
+    | let err: InvalidLinkHeader val =>
+      h.assert_false(allowed, label + " should be accepted")
+    end
+
+class \nodoc\ iso _TestInvalidControlCharacterAnywhere is UnitTest
+  """
+  A control character other than a tab makes the whole header invalid, even
+  when it comes after a valid link.
+  """
+  fun name(): String => "parse invalid: control character at any position"
+
+  fun apply(h: TestHelper) =>
+    let valid: String val =
+      "<https://example.com>; rel=next; title=\"a\\\"b\", </b>; rel=\"prev\""
+    match \exhaustive\ ParseLinkHeader(valid)
+    | let links: Array[WebLink val] val =>
+      h.assert_eq[USize](2, links.size())
+    | let err: InvalidLinkHeader val =>
+      h.fail("header without control characters should be accepted")
+    end
+
+    for byte in Range[U8].through(0, 0x7F) do
+      if (byte == 0x09) or ((byte > 0x1F) and (byte < 0x7F)) then continue end
+
+      for i in Range[USize].through(0, valid.size()) do
+        let invalid: String val =
+          recover val
+            String
+              .> append(valid.trim(0, i))
+              .> push(byte)
+              .> append(valid.trim(i))
+          end
+        match \exhaustive\ ParseLinkHeader(invalid)
+        | let links: Array[WebLink val] val =>
+          h.fail(
+            "byte " + byte.string() + " at position " + i.string() +
+            " should be rejected")
+        | let err: InvalidLinkHeader val => None
+        end
+      end
+    end
+
 class iso _TestWebLinkEquality is UnitTest
   fun name(): String => "WebLink: equality"
 

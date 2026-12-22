@@ -98,11 +98,14 @@ class ref _LinkParser
     // Scan for '>' — commas inside <...> are part of the URI
     while _pos < _input.size() do
       try
-        if _input(_pos)? == '>' then
+        let ch = _input(_pos)?
+        if ch == '>' then
           let uri = _input.substring(start.isize(), _pos.isize())
           _pos = _pos + 1
           return uri
         end
+        // RFC 3986 allows no control characters in a URI, not even HTAB
+        if _is_ctl(ch) then return InvalidLinkHeader end
         _pos = _pos + 1
       else
         _Unreachable()
@@ -252,9 +255,12 @@ class ref _LinkParser
         elseif ch == '\\' then
           _pos = _pos + 1
           if _pos >= _input.size() then return InvalidLinkHeader end
-          result.push(_input(_pos)?)
+          let escaped = _input(_pos)?
+          if not _is_quotable(escaped) then return InvalidLinkHeader end
+          result.push(escaped)
           _pos = _pos + 1
         else
+          if not _is_quotable(ch) then return InvalidLinkHeader end
           result.push(ch)
           _pos = _pos + 1
         end
@@ -296,6 +302,20 @@ class ref _LinkParser
     else
       false
     end
+
+  fun _is_quotable(ch: U8): Bool =>
+    """
+    Check that a byte isn't a control character that RFC 7230 forbids in a
+    quoted string. HTAB is the only control character allowed, on its own or
+    after a backslash.
+    """
+    (ch == '\t') or (not _is_ctl(ch))
+
+  fun _is_ctl(ch: U8): Bool =>
+    """
+    Check if a byte is an ASCII control character (0x00-0x1F or 0x7F).
+    """
+    (ch < ' ') or (ch == 0x7F)
 
   fun _is_ows(ch: U8): Bool =>
     """

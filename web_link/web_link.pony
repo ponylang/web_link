@@ -48,8 +48,9 @@ class val WebLink is (Stringable & Equatable[WebLink])
     """
     Create a WebLink with the given target URI-Reference and parameters.
 
-    The parser guarantees `rel` presence; direct construction is at the
-    caller's risk.
+    `ParseLinkHeader` guarantees that `rel` is present and that there are no
+    ASCII control characters other than tabs in parameter values. Direct
+    construction checks neither.
     """
     target = target'
     params = params'
