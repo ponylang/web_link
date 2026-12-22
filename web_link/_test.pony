@@ -33,6 +33,10 @@ actor \nodoc\ Main is TestList
     test(_TestInvalidMissingRel)
     test(_TestInvalidUnterminatedURI)
     test(_TestInvalidUnterminatedQuote)
+    test(_TestBytesInURI)
+    test(_TestBytesInQuotedString)
+    test(_TestBytesAfterBackslash)
+    test(_TestInvalidControlCharacterAnywhere)
 
     // WebLink type tests
     test(_TestWebLinkEquality)
