@@ -165,12 +165,12 @@ class ref _LinkParser
 
         // Parse value: quoted-string or token
         if (_pos < _input.size()) and (_input(_pos)? == '"') then
-          match _parse_quoted_string()
+          match \exhaustive\ _parse_quoted_string()
           | let v: String val => return (name, v)
           | let err: InvalidLinkHeader val => return err
           end
         else
-          match _parse_token()
+          match \exhaustive\ _parse_token()
           | let v: String val => return (name, v)
           | let err: InvalidLinkHeader val => return err
           end
